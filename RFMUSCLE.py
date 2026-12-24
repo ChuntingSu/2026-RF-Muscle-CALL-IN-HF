@@ -7,7 +7,10 @@ import matplotlib.pyplot as plt
 import shap
 import streamlit as st
 
-st.set_page_config(page_title="心力叫瘁 (Muscle Call in Heart failure) 風險預測系統", layout="wide")
+st.set_page_config(
+    page_title="心力叫瘁 (Muscle Call in Heart failure) 風險預測系統",
+    layout="wide",
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_BUNDLE_PATH = BASE_DIR / "rf_top8_bundle.joblib"
@@ -28,11 +31,10 @@ VAR_META = {
 # 第 8 個類別變項：中文 / 英文縮寫 / 英文全文
 CAT_META = {
     "NYHA-FC": ("紐約心臟學會功能分級", "NYHA-FC", "New York Heart Association Functional Class"),
-    "NYHA": ("紐約心臟學會功能分級", "NYHA-FC", "New York Heart Association Functional Class"),
 }
 
 NYHA_NOTE = (
-    "**NYHA 各層級的解釋**："
+    "**NYHA-FC 各層級的解釋**："
     "I級:一般身體活動 (Ordinary physical activity) 不受限制，日常活動不引起疲憊 (fatigue)、心悸 (palpitation)、呼吸困難 (dyspnea) 或胸痛 (anginal pain)；"
     "II級:一般身體活動輕度受限 (slight limitation of physical activity)，休息時無症狀，但日常活動 (Ordinary physical activity) 即引發疲憊、心悸、呼吸困難或胸痛；"
     "III級:低於一般程度之活動即明顯受限 (marked limitation of physical activity)，休息時無症狀，但輕度活動 (Less than ordinary activity) 便出現疲憊、心悸、呼吸困難或胸痛；"
@@ -44,7 +46,7 @@ def fmt_var(col: str) -> str:
     if col in VAR_META:
         zh, abbr, en, unit, *_ = VAR_META[col]
         return f"{zh}（{abbr} / {en}）[{unit}]"
-    zh, abbr, en = CAT_META.get(col, (col, col, col))
+    zh, abbr, en = CAT_META.get(col, ("紐約心臟學會功能分級", "NYHA-FC", "New York Heart Association Functional Class"))
     return f"{zh}（{abbr} / {en}）"
 
 
@@ -58,7 +60,7 @@ def get_shap_explainer(_rf_model):
     return shap.TreeExplainer(_rf_model)
 
 
-st.title("心力叫瘁（Muscle Call in Heart Failure）風險預測系統")
+st.title("心力叫瘁 (Muscle Call in Heart failure) 風險預測系統")
 st.caption(
     "採用前 8 個核心變項之隨機森林（Random Forest, RF）輸出 0–100 分，三層門檻由訓練集 5-Fold OOF ROC 導出；"
     "SHAP 僅供單筆邊際貢獻解釋，不等同線性加權公式。"
@@ -72,13 +74,13 @@ if not os.path.exists(bundle_path):
 bundle = load_bundle(bundle_path)
 pipe = bundle["pipeline"]
 
-thr_rule_out = float(bundle.get("thr_rule_out", 0.37))
-thr_youden = float(bundle.get("threshold", 0.54))
-thr_rule_in = float(bundle.get("thr_rule_in", 0.62))
+thr_rule_out = float(bundle.get("thr_rule_out", 0.39))
+thr_youden = float(bundle.get("threshold", 0.57))
+thr_rule_in = float(bundle.get("thr_rule_in", 0.63))
 
 cont_cols = bundle["continuous_cols"]
 cat_cols = bundle["categorical_cols"]
-cat_options = bundle.get("cat_options", {"NYHA-FC": ["1", "2", "3", "4"], "NYHA": ["1", "2", "3", "4"]})
+cat_options = bundle.get("cat_options", {"NYHA-FC": ["1", "2", "3", "4"]})
 raw_feat_names = bundle.get("raw_feat_names", [])
 
 # ==========================================
@@ -116,7 +118,7 @@ with col_left:
 with col_right:
     st.markdown("**類別變項（1 項，可勾選缺漏以交由訓練集眾數填補）**")
     for c in cat_cols:
-        opts = cat_options.get(c) or cat_options.get("NYHA-FC") or cat_options.get("NYHA") or ["1", "2", "3", "4"]
+        opts = cat_options.get(c, ["1", "2", "3", "4"])
         c_sel, c_miss = st.columns([3, 1])
         with c_miss:
             is_missing = st.checkbox("缺漏", key=f"miss_{c}", value=False)
@@ -193,11 +195,6 @@ for raw_name, val in zip(raw_feat_names, sv_pos):
         if clean == c or clean.startswith(c + "_"):
             matched = c
             break
-    if matched is None and (clean == "NYHA-FC" or clean.startswith("NYHA-FC_") or clean == "NYHA" or clean.startswith("NYHA_")):
-        for c in cat_cols:
-            if "NYHA" in c:
-                matched = c
-                break
     if matched is not None:
         agg_contrib[matched] += float(val)
 
